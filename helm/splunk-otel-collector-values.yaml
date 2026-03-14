@@ -1,0 +1,73 @@
+# Splunk OTel Collector Helm values for k8s-roadmap lab
+# Chart: splunk-otel-collector-chart/splunk-otel-collector
+# Docs: https://github.com/signalfx/splunk-otel-collector-chart
+#
+# Credentials (realm + accessToken) are in splunk-otel-collector-secret-values.yaml
+# which is gitignored. See splunk-otel-collector-secret-values.yaml.template.
+
+clusterName: k8s-roadmap
+
+# splunkObservability realm and accessToken are provided via the secret values file.
+# Defined here so the structure is visible — values are overridden at install time.
+splunkObservability:
+  realm: ""
+  accessToken: ""
+
+# ──────────────────────────────────────────────
+# Agent — DaemonSet, one pod per node
+# Collects: container logs, host metrics, OTLP from apps (traces + metrics)
+# No nodeSelector: must run on ALL nodes to collect from all pods.
+# ──────────────────────────────────────────────
+agent:
+  enabled: true
+
+  config:
+    # Add a Prometheus receiver to scrape the mysqld-exporter sidecar deployed
+    # by the Bitnami MySQL chart (phase 2). The exporter runs on port 9104.
+    receivers:
+      prometheus/mysql:
+        config:
+          scrape_configs:
+            - job_name: mysql-exporter
+              scrape_interval: 30s
+              static_configs:
+                - targets:
+                    - mysql-metrics.apps.svc.cluster.local:9104
+
+    # Extend the default metrics pipeline to include the MySQL receiver.
+    # NOTE: all default receivers must be re-listed here when overriding the pipeline.
+    service:
+      pipelines:
+        metrics:
+          receivers:
+            - hostmetrics
+            - kubeletstats
+            - otlp
+            - signalfx
+            - prometheus/mysql
+
+# ──────────────────────────────────────────────
+# Cluster Receiver — single Deployment
+# Collects: K8s API metrics (node/pod status, resource usage, events)
+# Pin to the observability worker node.
+# ──────────────────────────────────────────────
+clusterReceiver:
+  enabled: true
+  nodeSelector:
+    workload: observability
+
+# ──────────────────────────────────────────────
+# Gateway — disabled for this lab.
+# In production, a gateway aggregates telemetry from multiple agents before
+# forwarding upstream. Not needed for a single-cluster lab.
+# ──────────────────────────────────────────────
+gateway:
+  enabled: false
+
+# ──────────────────────────────────────────────
+# Operator — enabled in Phase 4.
+# Watches for Instrumentation CRs and injects the Java agent into annotated pods.
+# Requires cert-manager to be installed first (see phase-04-java-instrumentation/README.md).
+# ──────────────────────────────────────────────
+operator:
+  enabled: true

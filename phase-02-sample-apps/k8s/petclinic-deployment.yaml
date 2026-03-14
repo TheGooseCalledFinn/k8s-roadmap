@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: petclinic
+  namespace: apps
+  labels:
+    app: petclinic
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: petclinic
+  template:
+    metadata:
+      labels:
+        app: petclinic
+      annotations:
+        # Tells the OTel Operator to inject the Java agent as an init container.
+        # Requires Phase 4 (operator enabled + Instrumentation CR applied).
+        instrumentation.opentelemetry.io/inject-java: "true"
+    spec:
+      nodeSelector:
+        workload: apps      # Pin to the apps worker node (set in phase 1)
+
+      containers:
+        - name: petclinic
+          image: ghcr.io/spring-petclinic/spring-petclinic:3.3.0
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: mysql
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:mysql://mysql.apps.svc.cluster.local:3306/petclinic
+            - name: SPRING_DATASOURCE_USERNAME
+              value: petclinic
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql          # Created by the Bitnami chart
+                  key: mysql-password
+
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 60    # PetClinic + MySQL init takes ~60s on kind
+            periodSeconds: 10
+            failureThreshold: 6
+
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 90
+            periodSeconds: 15
+
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 500m
+              memory: 768Mi

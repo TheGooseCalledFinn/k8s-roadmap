@@ -1,0 +1,2 @@
+# Secret values files — never commit real credentials
+helm/*secret-values.yaml

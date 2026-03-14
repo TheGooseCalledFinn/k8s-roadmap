@@ -1,0 +1,17 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: k8s-roadmap
+
+nodes:
+  - role: control-plane
+  - role: worker
+    labels:
+      workload: apps        # Java app + MySQL will land here
+  - role: worker
+    labels:
+      workload: observability  # OTel Collector will land here
+
+# Required for the OTel Collector host metrics receiver to read
+# /proc and /sys from the node
+featureGates:
+  KubeletInUserNamespace: false

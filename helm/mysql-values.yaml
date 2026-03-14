@@ -1,0 +1,24 @@
+# Bitnami MySQL Helm values for k8s-roadmap lab
+# Chart: bitnami/mysql
+# Docs: https://github.com/bitnami/charts/tree/main/bitnami/mysql
+
+auth:
+  database: petclinic
+  username: petclinic
+  password: petclinic        # Lab only — change for any non-local environment
+  rootPassword: rootpassword # Lab only
+
+primary:
+  nodeSelector:
+    workload: apps           # Pin to the apps worker node (set in phase 1)
+  tolerations: []
+  persistence:
+    enabled: true
+    size: 1Gi                # Small footprint for local lab
+
+# Expose a Prometheus /metrics endpoint via mysqld-exporter sidecar.
+# The OTel Collector (phase 3) will scrape this.
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: false           # No Prometheus Operator in this lab

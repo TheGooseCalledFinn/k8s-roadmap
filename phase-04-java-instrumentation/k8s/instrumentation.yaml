@@ -1,0 +1,40 @@
+apiVersion: opentelemetry.io/v1alpha1
+kind: Instrumentation
+metadata:
+  name: petclinic-instrumentation
+  namespace: apps
+spec:
+  # Send traces and metrics to the OTel Collector agent running on the same node.
+  # SPLUNK_OTEL_AGENT is injected by the operator via the K8s downward API (status.hostIP).
+  exporter:
+    endpoint: http://$(SPLUNK_OTEL_AGENT):4317
+
+  propagators:
+    - tracecontext   # W3C default
+    - baggage
+    - b3             # Zipkin-style, included for broad compatibility
+
+  sampler:
+    type: parentbased_always_on   # Honour upstream sampling decisions; sample all root spans
+
+  java:
+    # OTel Java auto-instrumentation agent image.
+    # Pin to a specific version for reproducibility: https://github.com/open-telemetry/opentelemetry-operator/releases
+    image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:latest
+    env:
+      # service.name drives APM service discovery in Splunk Observability Cloud.
+      - name: OTEL_SERVICE_NAME
+        value: petclinic
+
+      # deployment.environment groups services in Splunk APM environment selector.
+      # service.version appears in APM trace detail.
+      - name: OTEL_RESOURCE_ATTRIBUTES
+        value: "deployment.environment=lab,service.version=3.3.0"
+
+      # Export metrics produced by the Java agent (JVM heap, GC, thread counts).
+      - name: OTEL_METRICS_EXPORTER
+        value: otlp
+
+      # Log correlation: inject trace/span IDs into log records.
+      - name: OTEL_LOGS_EXPORTER
+        value: otlp
